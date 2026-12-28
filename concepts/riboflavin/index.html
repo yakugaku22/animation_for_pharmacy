@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リボフラビンの吸収シミュレーター</title>
+<script>try{var t=localStorage.getItem('kokushi-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/common.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+
+  <a class="backlink" href="../../index.html">← 一覧へ戻る</a>
+
+  <header class="site-header">
+    <div>
+      <h1 class="title">リボフラビンの吸収シミュレーター</h1>
+      <p class="sub">輸送担体を「人数限定の運び屋トラック」に見立てた動くモデルです。胃内容排出速度（GER）を変えて、トラックが飽和するかどうかと、吸収率（量的バイオアベイラビリティ）の変化を観察してください。</p>
+    </div>
+    <button class="themebtn" id="themeBtn" type="button">表示を切り替える</button>
+  </header>
+
+  <!-- 操作 -->
+  <section class="controls" aria-label="操作">
+    <div class="ger-row">
+      <label for="ger">胃内容排出速度（GER）</label>
+      <div class="ger-wrap">
+        <span class="muted-s">遅い</span>
+        <input type="range" id="ger" min="1" max="14" step="1" value="7" aria-describedby="gerRead">
+        <span class="muted-s">速い</span>
+      </div>
+      <div class="ger-read" id="gerRead"><span id="gerNum">7</span><small id="gerWord">ふつう</small></div>
+    </div>
+    <div class="btns">
+      <button class="act primary" id="run" type="button">服用する（スタート）</button>
+      <button class="act" id="reset" type="button">リセット</button>
+    </div>
+    <div class="presets" aria-label="プリセット">
+      <span class="muted-s">例：</span>
+      <button class="act" id="pBurst" type="button">一気に大量（空腹時・GER速い）</button>
+      <button class="act" id="pSlow" type="button">少しずつ（食後・GER低下）</button>
+    </div>
+    <p class="dose-note">投与量は60で固定しています。GER（届くスピード）だけを変えて比べてみてください。</p>
+  </section>
+
+  <!-- アニメーション -->
+  <section class="stage" aria-label="アニメーション">
+    <canvas id="sim" aria-label="リボフラビンが小腸でトラック（輸送担体）に運ばれる様子のアニメーション"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--ribo)"></i>リボフラビン（ビタミンB₂）</span>
+      <span><i class="boxi" style="background:var(--accent)"></i>輸送担体＝運び屋トラック（10台）</span>
+      <span><i class="dot" style="background:var(--good)"></i>吸収（血中へ）</span>
+      <span><i class="dot" style="background:var(--muted)"></i>吸収されず排泄（尿へ）</span>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="stats" aria-label="結果">
+    <div class="card">
+      <div class="k">吸収率（量的BA）</div>
+      <div class="v"><span id="sAbs">0</span><small>%</small></div>
+    </div>
+    <div class="card">
+      <div class="k">排泄（尿へ）</div>
+      <div class="v" style="color:var(--muted)"><span id="sEx">0</span><small>%</small></div>
+    </div>
+    <div class="card">
+      <div class="k">稼働中のトラック</div>
+      <div class="v"><span id="sBusy">0</span><small>/ 10台</small></div>
+      <div class="bar"><i id="busyBar"></i></div>
+      <span class="badge ok" id="satBadge">余裕あり</span>
+    </div>
+  </section>
+  <p class="result" id="result">GERを選んで「服用する」を押してください。トラックが足りると全部運べますが、足りないと運びきれずに排泄されます。</p>
+
+  <!-- 解説 -->
+  <section class="teach">
+
+    <div class="panel">
+      <h2><span class="num">1</span>輸送担体は「人数限定の運び屋」です</h2>
+      <p>小腸でリボフラビンを運ぶ輸送担体（トランスポーター）は、台数が決まったトラックだと考えてください。ここでは10台あります。</p>
+      <p>薬物が<b>一気に大量</b>に届くと、10台すべてが運搬中になって手が空きません。これ以上薬物が増えても運搬速度は上がらず、あふれた分は運ばれずに流れていきます。これが<b>輸送担体の飽和</b>です。薬物が<b>少しずつ</b>届けば、トラックに空きがあるので順番にほぼ全部を運べます。</p>
+    </div>
+
+    <div class="panel">
+      <h2><span class="num">2</span>GERが低下すると吸収が増えることがあります</h2>
+      <p>GER（胃内容排出速度）が低下すると、胃から小腸への薬物の流入がゆっくりになります。すると次の順で効いてきます。</p>
+      <ul class="chain">
+        <li>小腸に薬物が一気に大量には届かなくなります</li>
+        <li>輸送担体に薬物が集中しにくくなります</li>
+        <li>輸送担体が飽和しにくくなります</li>
+        <li>輸送担体が空いている時間が増え、吸収できる機会が増えます</li>
+        <li class="final">結果として、最終的に吸収される薬物量が増える場合があります（量的BAが上がります）</li>
+      </ul>
+      <p class="tip">リボフラビンは食後に飲むと吸収が高まる、という国試の定番例もこの仕組みで説明できます。</p>
+    </div>
+
+    <div class="panel">
+      <h2><span class="num">3</span>ミカエリス・メンテン式ともつながります</h2>
+      <div class="mm">
+        <canvas id="mm" aria-label="薬物濃度と輸送速度の関係を示すミカエリス・メンテン曲線"></canvas>
+        <div>
+          <span class="eq">v = V<sub>max</sub> · C / (K<sub>m</sub> + C)</span>
+          <ul>
+            <li><b>V<sub>max</sub></b>：輸送担体が最大限働いたときの速度（トラック10台の限界）</li>
+            <li><b>C</b>：薬物濃度</li>
+            <li><b>K<sub>m</sub></b>：速度が最大の半分になる濃度</li>
+          </ul>
+          <p class="tip">濃度Cが高い（一気に大量）と担体が飽和して速度はV<sub>max</sub>で頭打ちになります。Cが低い（少しずつ）と濃度に比例して運べます。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel wrapup">
+      <h2><span class="num">●</span>まとめ</h2>
+      <p>GERが低下して薬物がゆっくり届くと、輸送担体（トラック）が飽和しにくくなり、吸収率つまり量的バイオアベイラビリティが上がります。逆に一気に大量に届くと、運びきれなかった分が吸収されずに排泄されます。リボフラビンでは、この排泄された余分が尿に出て、尿が黄色くなります。</p>
+    </div>
+
+  </section>
+</main>
+
+<script src="../../assets/js/theme.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
